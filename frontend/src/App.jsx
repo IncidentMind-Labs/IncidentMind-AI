@@ -96,7 +96,7 @@ const navigation = [
 
 function App() {
   const [client, setClient] = useState(null);
-  if (NEEDS_LOGIN && !client) return <Login onLogin={setClient} />;
+ if (NEEDS_LOGIN && !client) return <Login onLogin={(authenticatedClient) => setClient(() => authenticatedClient)} />;
   return <Dashboard client={client || localClient}
     onLogout={NEEDS_LOGIN ? () => setClient(null) : null} />;
 }
