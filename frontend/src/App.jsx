@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import axios from "axios";
 import ReactMarkdown from "react-markdown";
@@ -12,7 +11,80 @@ import {
 } from "lucide-react";
 import "./App.css";
 
-const API = "http://127.0.0.1:8000/api";
+const BACKEND = (import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD
+    ? "https://incidentmind-backend-k4en.onrender.com"
+    : "http://127.0.0.1:8000")).replace(/\/+$/, "");
+const API = `${BACKEND}/api`;
+const NEEDS_LOGIN = import.meta.env.PROD ||
+  !["http://127.0.0.1:8000", "http://localhost:8000"].includes(BACKEND);
+const localClient = axios.create({ timeout: 120000 });
+
+function Login({ onLogin }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function signIn(event) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const client = axios.create({
+        auth: { username, password },
+        timeout: 120000
+      });
+      await client.get(`${API}/incidents`);
+      setPassword("");
+      onLogin(client);
+    } catch (err) {
+      setError(err.response?.status === 401
+        ? "Incorrect username or password."
+        : "Cannot connect to the backend. Check deployment and CORS settings, then retry.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const inputStyle = {
+    width: "100%", boxSizing: "border-box", padding: "13px 14px",
+    border: "1px solid #34445e", borderRadius: 8,
+    background: "#0e1726", color: "#e6eefc", fontSize: 15
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center",
+      padding: 24, boxSizing: "border-box", background: "#0e1522", color: "#e6eefc" }}>
+      <section className="panel" style={{ width: "100%", maxWidth: 440,
+        boxSizing: "border-box", padding: 32, margin: 0 }}>
+        <div className="brand" style={{ padding: 0, marginBottom: 28 }}>
+          <div className="brand-icon"><BrainCircuit size={27} /></div>
+          <div><strong>IncidentMind</strong><small>AI OPERATIONS</small></div>
+        </div>
+        <div className="eyebrow">SECURE WORKSPACE</div>
+        <h1 style={{ margin: "12px 0" }}>Welcome back.</h1>
+        <p className="muted">Sign in to access memory-powered incident response.</p>
+        <form onSubmit={signIn} style={{ display: "grid", gap: 16, marginTop: 24 }}>
+          <label htmlFor="demo-user">Username</label>
+          <input id="demo-user" style={inputStyle} value={username}
+            onChange={e => setUsername(e.target.value)} autoComplete="username" required />
+          <label htmlFor="demo-password">Password</label>
+          <input id="demo-password" style={inputStyle} type="password" value={password}
+            onChange={e => setPassword(e.target.value)} autoComplete="current-password" required />
+          {error && <div className="error-message" role="alert"><AlertCircle size={18} /> {error}</div>}
+          <button className="primary-button" type="submit" disabled={busy}
+            style={{ width: "100%", justifyContent: "center" }}>
+            {busy ? <LoaderCircle className="spin" size={18} /> : <ShieldCheck size={18} />}
+            {busy ? "Connecting..." : "Sign in"}
+          </button>
+          <small className="muted">Private demo access · Powered by Hindsight</small>
+        </form>
+      </section>
+    </div>
+  );
+}
 
 const navigation = [
   { name: "Dashboard", icon: LayoutDashboard },
@@ -23,6 +95,13 @@ const navigation = [
 ];
 
 function App() {
+  const [client, setClient] = useState(null);
+  if (NEEDS_LOGIN && !client) return <Login onLogin={setClient} />;
+  return <Dashboard client={client || localClient}
+    onLogout={NEEDS_LOGIN ? () => setClient(null) : null} />;
+}
+
+function Dashboard({ client, onLogout }) {
   const [page, setPage] = useState("Dashboard");
   const [incidents, setIncidents] = useState([]);
   const [description, setDescription] = useState("");
@@ -38,7 +117,7 @@ function App() {
 
   async function refresh() {
     try {
-      const response = await axios.get(`${API}/incidents`);
+      const response = await client.get(`${API}/incidents`);
       setIncidents(response.data);
       setOnline(true);
     } catch {
@@ -47,13 +126,13 @@ function App() {
   }
 
   useEffect(() => {
-    axios.get(`${API}/incidents`)
+    client.get(`${API}/incidents`)
       .then(({ data }) => {
         setIncidents(data);
         setOnline(true);
       })
       .catch(() => setOnline(false));
-  }, []);
+  }, [client]);
 
   function navigate(name) {
     setPage(name);
@@ -72,7 +151,7 @@ function App() {
     setNotice("");
 
     try {
-      const response = await axios.post(`${API}/analyze`, {
+      const response = await client.post(`${API}/analyze`, {
         description,
         use_memory: useMemory
       });
@@ -82,7 +161,7 @@ function App() {
       setResolution("");
       await refresh();
     } catch {
-      setError("Analysis failed. Check the backend terminal.");
+      setError("Analysis failed. Check your connection or backend logs.");
     } finally {
       setLoading(false);
     }
@@ -98,7 +177,7 @@ function App() {
     setError("");
 
     try {
-      await axios.post(`${API}/resolve`, {
+      await client.post(`${API}/resolve`, {
         incident_id: result.incident_id,
         root_cause: rootCause,
         resolution
@@ -132,11 +211,11 @@ function App() {
 
     try {
       const [withoutMemory, withMemory] = await Promise.all([
-        axios.post(`${API}/analyze`, {
+        client.post(`${API}/analyze`, {
           description,
           use_memory: false
         }),
-        axios.post(`${API}/analyze`, {
+        client.post(`${API}/analyze`, {
           description,
           use_memory: true
         })
@@ -283,6 +362,11 @@ function App() {
             <button className="icon-button" onClick={refresh}>
               <RefreshCw size={18} />
             </button>
+            {onLogout && (
+              <button className="small-button" onClick={onLogout} disabled={loading}>
+                Logout
+              </button>
+            )}
             <div className="avatar">IM</div>
           </div>
         </header>
@@ -394,6 +478,7 @@ function App() {
                 <h3>Incident Description</h3>
                 <textarea
                   rows={5}
+                  maxLength={5000}
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   placeholder="Describe the affected service, error messages and recent changes..."
@@ -453,10 +538,10 @@ function App() {
                         Only submit a solution after verifying that it worked.
                       </p>
                       <label>Confirmed Root Cause</label>
-                      <textarea rows={3} value={rootCause}
+                      <textarea rows={3} maxLength={3000} value={rootCause}
                         onChange={e => setRootCause(e.target.value)} />
                       <label>Successful Resolution</label>
-                      <textarea rows={3} value={resolution}
+                      <textarea rows={3} maxLength={5000} value={resolution}
                         onChange={e => setResolution(e.target.value)} />
 
                       <button className="primary-button"
@@ -527,6 +612,7 @@ function App() {
 
               <section className="panel">
                 <textarea rows={4}
+                  maxLength={5000}
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   placeholder="Enter the same incident for both AI modes..." />
