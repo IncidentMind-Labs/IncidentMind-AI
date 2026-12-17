@@ -183,6 +183,32 @@ Application URL: http://localhost:5173
 
 ## Conclusion
 
-IncidentMind AI transforms previously resolved IT incidents into reusable operational intelligence. By combining Hindsight's persistent memory with AI reasoning and human feedback, it demonstrates how memory-enabled agents can provide increasingly context-aware incident response recommendations.
+IncidentMind AI transforms previously resolved IT incidents into reusable operational intelligence. By combining Hindsight's persistent memory with AI cd G:\IncidentMind-AI and human feedback, it demonstrates how memory-enabled agents can provide increasingly context-aware incident response recommendations.
 
-**IncidentMind AI — Persistent Intelligence for IT Operations.**
+**IncidentMind AI — Persistent Intelligence for IT Operations.**cd G:\IncidentMind-AI
+
+## Live Deployment
+
+- **Live Application:** https://incidentmind-ai-mu.vercel.app
+- **Backend API:** https://incidentmind-backend-k4en.onrender.com
+- **API Documentation:** https://incidentmind-backend-k4en.onrender.com/docs
+
+### Cloud Infrastructure
+
+- Frontend: Vercel
+- Backend: Render
+- AI Reasoning: Groq
+- Persistent Memory: Hindsight Cloud
+- AI-Assisted Development: Band and OpenCode
+
+### Demo Access
+
+The application is protected by authentication.
+Demo credentials are available from the project team.
+
+### Deployment Limitations
+
+- Incident history is session-based.
+- Learned experiences persist in Hindsight Cloud.
+- The free backend may experience cold-start delays.
+- Demo incidents are simulated IT failure scenarios.
